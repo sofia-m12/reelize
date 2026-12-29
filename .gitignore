@@ -221,3 +221,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Reelize: local data and Instagram login
+data/
+cookies.txt

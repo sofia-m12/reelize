@@ -1,0 +1,6 @@
+.env
+data/
+cookies.txt
+.venv
+.git
+__pycache__/
