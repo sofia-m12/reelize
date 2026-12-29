@@ -1,5 +1,3 @@
-"""Capture API: the iOS Shortcut posts links here."""
-
 import os
 import secrets
 from contextlib import asynccontextmanager
@@ -7,7 +5,8 @@ from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, Header, HTTPException
-from pydantic import BaseModel, HttpUrl
+from pydantic import BaseModel, HttpUrl, ValidationError, field_validator
+from pydantic_core import PydanticCustomError
 
 import db
 
@@ -37,6 +36,18 @@ app = FastAPI(title="Reelize", lifespan=lifespan)
 class SaveRequest(BaseModel):
     url: HttpUrl
     note: str | None = None
+
+    @field_validator("url", mode="wrap")
+    @classmethod
+    def explain_bad_url(cls, value, handler):
+        try:
+            return handler(value)
+        except ValidationError as exc:
+            if isinstance(value, str) and "://" not in value:
+                reason = "URL is missing http:// or https:// at the start"
+            else:
+                reason = exc.errors()[0]["msg"]
+            raise PydanticCustomError("url_invalid", "{reason}", {"reason": reason}) from None
 
 
 def check_token(x_token: str = Header(default="")) -> None:

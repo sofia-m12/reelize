@@ -1,5 +1,3 @@
-"""All file I/O. Every path is built from DATA_DIR (v1: Supabase Storage or R2)."""
-
 import os
 import shutil
 import tempfile
@@ -31,10 +29,6 @@ def media_dir() -> Path:
 
 @contextmanager
 def cookies_copy():
-    """Yield a writable copy of the cookies file, or None if there are no cookies.
-
-    yt-dlp saves the cookie jar back on exit, which fails on the read-only mount.
-    """
     if not COOKIES_FILE.is_file() or COOKIES_FILE.stat().st_size == 0:
         yield None
         return

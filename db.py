@@ -1,5 +1,3 @@
-"""All SQL lives here (v1: Supabase Postgres + pgvector)."""
-
 import sqlite3
 from contextlib import contextmanager
 
@@ -21,9 +19,9 @@ CREATE TABLE IF NOT EXISTS saves (
                    'extracted', 'ready', 'failed')),
     error         TEXT,
     summary       TEXT,
-    tags          TEXT,                                -- JSON array
+    tags          TEXT,
     apply_prompt  TEXT,
-    collection_id INTEGER REFERENCES collections(id) ON DELETE SET NULL,  -- NULL = Unsorted
+    collection_id INTEGER REFERENCES collections(id) ON DELETE SET NULL,
     confidence    REAL,
     created_at    TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at    TEXT NOT NULL DEFAULT (datetime('now'))
@@ -69,7 +67,6 @@ COLLECTIONS = [
 
 @contextmanager
 def connect():
-    """One short-lived connection; commits on success, rolls back on error."""
     conn = sqlite3.connect(storage.db_path(), timeout=10)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
@@ -81,11 +78,9 @@ def connect():
 
 
 def init() -> None:
-    """Create tables and seed collections. Safe to run from both containers."""
     with connect() as conn:
         conn.execute("PRAGMA journal_mode = WAL")
         conn.executescript(SCHEMA)
-        # Seed only an empty table, so later renames and deletes stick.
         conn.execute("BEGIN IMMEDIATE")
         if not conn.execute("SELECT 1 FROM collections LIMIT 1").fetchone():
             conn.executemany(
@@ -104,7 +99,6 @@ def add_save(url: str, source: str, note: str | None) -> int:
 
 
 def claim_next_queued() -> sqlite3.Row | None:
-    """Mark the oldest queued save as downloading and return it."""
     with connect() as conn:
         rows = conn.execute(
             """UPDATE saves SET status = 'downloading', updated_at = datetime('now')
@@ -123,7 +117,6 @@ def set_status(save_id: int, status: str, error: str | None = None) -> None:
 
 
 def requeue_interrupted() -> int:
-    """Put back saves left mid-download by a stopped worker (there is one worker)."""
     with connect() as conn:
         return conn.execute(
             "UPDATE saves SET status = 'queued', updated_at = datetime('now') "

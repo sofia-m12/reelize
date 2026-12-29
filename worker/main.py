@@ -1,5 +1,3 @@
-"""Worker: downloads queued saves. Run as `python -m worker.main`."""
-
 import logging
 import subprocess
 import time
@@ -14,14 +12,13 @@ log = logging.getLogger("worker")
 
 
 def download(save_id: int, url: str) -> None:
-    """Fetch the video into DATA_DIR/media/<id>.<ext>; raise with yt-dlp's error."""
     with storage.cookies_copy() as cookies:
         command = [
             "yt-dlp",
             "--no-playlist",
             "--no-progress",
             "--force-overwrites",
-            "-S", "res:1080",  # plenty to read on-screen code; skips 4K files
+            "-S", "res:1080",
             "--merge-output-format", "mp4",
             "-o", str(storage.media_dir() / f"{save_id}.%(ext)s"),
         ]
@@ -34,7 +31,6 @@ def download(save_id: int, url: str) -> None:
     if result.returncode != 0:
         errors = [line for line in result.stderr.splitlines() if line.startswith("ERROR")]
         raise RuntimeError("\n".join(errors) or result.stderr[-1000:])
-    # yt-dlp exits 0 when it finds nothing to download, e.g. a photo post.
     if not any(storage.media_dir().glob(f"{save_id}.*")):
         raise RuntimeError("yt-dlp finished but saved no video")
 
