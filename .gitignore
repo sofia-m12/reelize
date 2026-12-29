@@ -225,3 +225,7 @@ __marimo__/
 # Reelize: local data and Instagram login
 data/
 cookies.txt
+
+# Claude Code personal files
+CLAUDE.local.md
+settings.local.json
