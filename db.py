@@ -35,15 +35,16 @@ CREATE TABLE IF NOT EXISTS texts (
     PRIMARY KEY (save_id, kind)
 );
 
-CREATE TABLE IF NOT EXISTS links (
+CREATE TABLE IF NOT EXISTS items (
     id          INTEGER PRIMARY KEY,
     save_id     INTEGER NOT NULL REFERENCES saves(id) ON DELETE CASCADE,
-    kind        TEXT NOT NULL CHECK (kind IN ('repo', 'package', 'site')),
-    url         TEXT NOT NULL,
+    kind        TEXT NOT NULL CHECK (kind IN ('repo', 'library', 'framework', 'tool', 'site')),
+    name        TEXT NOT NULL,
+    url         TEXT,
     stars       INTEGER,
     last_commit TEXT,
     license     TEXT,
-    UNIQUE (save_id, url)
+    UNIQUE (save_id, name)
 );
 
 -- A plain BLOB so no vector size is fixed before the embedding model is picked.
