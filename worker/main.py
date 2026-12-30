@@ -2,6 +2,7 @@ import json
 import logging
 import subprocess
 import time
+from pathlib import Path
 from urllib.parse import urlsplit
 
 import db
@@ -9,6 +10,7 @@ import storage
 
 POLL_SECONDS = 2
 TIMEOUT_SECONDS = 300
+VIDEO_SUFFIXES = {".mp4", ".webm", ".mkv", ".mov"}
 
 log = logging.getLogger("worker")
 
@@ -78,11 +80,26 @@ def download_video(save_id: int, command: list[str]) -> None:
         raise RuntimeError("yt-dlp finished but saved no video")
 
 
+def finish_slides(folder: Path, is_video: list[bool]) -> list[int]:
+    missing = []
+    for number, video in enumerate(is_video, 1):
+        files = storage.slide_files(folder, number)
+        merged = [f for f in files if f.name == f"{number:02d}.mp4"]
+        images = [f for f in files if f.suffix not in VIDEO_SUFFIXES]
+        if not (merged if video else images):
+            missing.append(number)
+        elif video:
+            storage.delete_files([f for f in files if f not in merged])
+        else:
+            storage.use_jpg_suffix(images[0])
+    return missing
+
+
 def download_slides(save_id: int, command: list[str], slides: list[dict]) -> None:
     folder = storage.new_slides_dir(save_id)
     name = "%(playlist_index)02d" if len(slides) > 1 else "01"
     result = run(command + ["--write-thumbnail", "-o", storage.slide_template(folder, name)])
-    missing = storage.finish_slides(folder, [bool(s.get("formats")) for s in slides])
+    missing = finish_slides(folder, [bool(s.get("formats")) for s in slides])
     if missing or not slides:
         raise RuntimeError(f"Missing slides {missing}: {error_of(result)}")
 

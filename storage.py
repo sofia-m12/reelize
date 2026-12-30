@@ -9,7 +9,6 @@ from dotenv import load_dotenv
 load_dotenv()
 
 COOKIES_FILE = Path("/cookies.txt")
-VIDEO_SUFFIXES = {".mp4", ".webm", ".mkv", ".mov"}
 
 
 def data_dir() -> Path:
@@ -47,21 +46,18 @@ def new_slides_dir(save_id: int) -> Path:
     return path
 
 
-def finish_slides(folder: Path, is_video: list[bool]) -> list[int]:
-    missing = []
-    for number, video in enumerate(is_video, 1):
-        files = [f for f in folder.glob(f"{number:02d}.*") if f.suffix != ".part"]
-        merged = folder / f"{number:02d}.mp4"
-        images = [f for f in files if f.suffix not in VIDEO_SUFFIXES]
-        if not (merged in files if video else images):
-            missing.append(number)
-        elif video:
-            for extra in files:
-                if extra != merged:
-                    extra.unlink()
-        elif images[0].read_bytes()[:2] == b"\xff\xd8":
-            images[0].rename(images[0].with_suffix(".jpg"))
-    return missing
+def slide_files(folder: Path, number: int) -> list[Path]:
+    return [f for f in folder.glob(f"{number:02d}.*") if f.suffix != ".part"]
+
+
+def delete_files(paths: list[Path]) -> None:
+    for path in paths:
+        path.unlink()
+
+
+def use_jpg_suffix(image: Path) -> None:
+    if image.read_bytes()[:2] == b"\xff\xd8":
+        image.rename(image.with_suffix(".jpg"))
 
 
 @contextmanager
