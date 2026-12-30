@@ -57,6 +57,7 @@ def download(save_id: int, url: str) -> str | None:
         with storage.temp_file(probe.stdout) as info_file:
             command += [
                 "--load-info-json", str(info_file),
+                "--no-clean-info-json",
                 "--force-overwrites",
                 "--merge-output-format", "mp4",
             ]
