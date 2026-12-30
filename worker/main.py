@@ -13,11 +13,6 @@ TIMEOUT_SECONDS = 300
 log = logging.getLogger("worker")
 
 
-def is_instagram(url: str) -> bool:
-    host = urlsplit(url).hostname or ""
-    return host == "instagram.com" or host.endswith(".instagram.com")
-
-
 def run(command: list[str]) -> subprocess.CompletedProcess:
     return subprocess.run(command, capture_output=True, text=True, timeout=TIMEOUT_SECONDS)
 
@@ -27,9 +22,9 @@ def error_of(result: subprocess.CompletedProcess) -> str:
     return "\n".join(errors) or result.stderr[-1000:]
 
 
-def find_slides(url: str, info: dict) -> list[dict] | None:
+def find_slides(url: str, source: str, info: dict) -> list[dict] | None:
     entries = info.get("entries")
-    if not is_instagram(url):
+    if source != "instagram":
         if entries is not None:
             raise RuntimeError("Playlists are not supported")
         return None
@@ -42,15 +37,15 @@ def find_slides(url: str, info: dict) -> list[dict] | None:
     return [info]
 
 
-def download(save_id: int, url: str) -> str | None:
+def download(save_id: int, url: str, source: str) -> str | None:
     with storage.cookies_copy() as cookies:
-        if is_instagram(url) and cookies is None:
+        if source == "instagram" and cookies is None:
             raise RuntimeError(
                 "cookies.txt is missing or empty: export your Instagram cookies "
                 "to it, then run docker compose restart worker"
             )
         command = ["yt-dlp", "--no-playlist", "--no-progress", "-S", "res:1080"]
-        if is_instagram(url):
+        if source == "instagram":
             command.append("--ignore-no-formats-error")
         if cookies:
             command += ["--cookies", str(cookies)]
@@ -58,7 +53,7 @@ def download(save_id: int, url: str) -> str | None:
         if probe.returncode != 0:
             raise RuntimeError(error_of(probe))
         info = json.loads(probe.stdout)
-        slides = find_slides(url, info)
+        slides = find_slides(url, source, info)
         if any(s.get("duration") and not s.get("formats") for s in slides or []):
             raise RuntimeError("Instagram returned a video with no downloadable formats")
         with storage.temp_file(probe.stdout) as info_file:
@@ -98,7 +93,7 @@ def process_next() -> bool:
         return False
     log.info("save %s: downloading %s", save["id"], save["url"])
     try:
-        if caption := download(save["id"], save["url"]):
+        if caption := download(save["id"], save["url"], save["source"]):
             db.add_text(save["id"], "caption", caption)
     except Exception as exc:
         log.error("save %s: failed: %s", save["id"], exc)

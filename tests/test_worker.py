@@ -37,8 +37,8 @@ def fake_ytdlp(monkeypatch, info, files=(), returncode=0, stderr=""):
     monkeypatch.setattr(worker.subprocess, "run", run)
 
 
-def saved(url):
-    save_id = db.add_save(url, "instagram", None)
+def saved(url, source="instagram"):
+    save_id = db.add_save(url, source, None)
     worker.process_next()
     return db.get_save(save_id), db.get_text(save_id, "caption")
 
@@ -117,3 +117,10 @@ def test_instagram_without_cookies_fails_loudly(monkeypatch, data_dir, content):
     save, _ = saved(REEL)
     assert save["status"] == "failed"
     assert "cookies.txt is missing or empty" in save["error"]
+
+
+def test_other_sources_need_no_cookies(monkeypatch, data_dir):
+    (data_dir / "cookies.txt").unlink()
+    fake_ytdlp(monkeypatch, VIDEO, ["1.mp4"])
+    save, _ = saved("https://www.youtube.com/watch?v=abc", "youtube")
+    assert save["status"] == "downloaded"

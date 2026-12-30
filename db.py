@@ -125,7 +125,7 @@ def claim_next_queued() -> sqlite3.Row | None:
         rows = conn.execute(
             """UPDATE saves SET status = 'downloading', updated_at = datetime('now')
                WHERE id = (SELECT id FROM saves WHERE status = 'queued' ORDER BY id LIMIT 1)
-               RETURNING id, url"""
+               RETURNING id, url, source"""
         ).fetchall()
         return rows[0] if rows else None
 
