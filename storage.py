@@ -28,6 +28,18 @@ def media_dir() -> Path:
     return path
 
 
+def video_template(save_id: int) -> str:
+    return str(media_dir() / f"{save_id}.%(ext)s")
+
+
+def has_video(save_id: int) -> bool:
+    return any(media_dir().glob(f"{save_id}.*"))
+
+
+def slide_template(folder: Path, number: str) -> str:
+    return str(folder / f"{number}.%(ext)s")
+
+
 def new_slides_dir(save_id: int) -> Path:
     path = media_dir() / str(save_id)
     shutil.rmtree(path, ignore_errors=True)

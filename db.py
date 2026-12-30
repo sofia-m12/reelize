@@ -106,6 +106,19 @@ def add_text(save_id: int, kind: str, text: str) -> None:
         )
 
 
+def get_save(save_id: int) -> sqlite3.Row | None:
+    with connect() as conn:
+        return conn.execute("SELECT * FROM saves WHERE id = ?", (save_id,)).fetchone()
+
+
+def get_text(save_id: int, kind: str) -> str | None:
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT text FROM texts WHERE save_id = ? AND kind = ?", (save_id, kind)
+        ).fetchone()
+        return row["text"] if row else None
+
+
 def claim_next_queued() -> sqlite3.Row | None:
     with connect() as conn:
         rows = conn.execute(

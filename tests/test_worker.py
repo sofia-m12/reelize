@@ -38,10 +38,7 @@ def fake_ytdlp(monkeypatch, info, files=(), returncode=0, stderr=""):
 def saved(url):
     save_id = db.add_save(url, "instagram", None)
     worker.process_next()
-    with db.connect() as conn:
-        save = conn.execute("SELECT * FROM saves WHERE id = ?", (save_id,)).fetchone()
-        text = conn.execute("SELECT text FROM texts WHERE save_id = ?", (save_id,)).fetchone()
-    return save, text and text["text"]
+    return db.get_save(save_id), db.get_text(save_id, "caption")
 
 
 def names(folder):

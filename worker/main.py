@@ -69,17 +69,17 @@ def download(save_id: int, url: str) -> str | None:
 
 
 def download_video(save_id: int, command: list[str]) -> None:
-    result = run(command + ["-o", str(storage.media_dir() / f"{save_id}.%(ext)s")])
+    result = run(command + ["-o", storage.video_template(save_id)])
     if result.returncode != 0:
         raise RuntimeError(error_of(result))
-    if not any(storage.media_dir().glob(f"{save_id}.*")):
+    if not storage.has_video(save_id):
         raise RuntimeError("yt-dlp finished but saved no video")
 
 
 def download_slides(save_id: int, command: list[str], slides: list[dict]) -> None:
     folder = storage.new_slides_dir(save_id)
     name = "%(playlist_index)02d" if len(slides) > 1 else "01"
-    result = run(command + ["--write-thumbnail", "-o", str(folder / f"{name}.%(ext)s")])
+    result = run(command + ["--write-thumbnail", "-o", storage.slide_template(folder, name)])
     missing = storage.finish_slides(folder, [bool(s.get("formats")) for s in slides])
     if missing or not slides:
         raise RuntimeError(f"Missing slides {missing}: {error_of(result)}")
