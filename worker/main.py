@@ -9,7 +9,7 @@ import db
 import storage
 
 POLL_SECONDS = 2
-TIMEOUT_SECONDS = 300
+TIMEOUT_SECONDS = 120
 VIDEO_SUFFIXES = {".mp4", ".webm", ".mkv", ".mov"}
 
 log = logging.getLogger("worker")
