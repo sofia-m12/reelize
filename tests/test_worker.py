@@ -84,6 +84,17 @@ def test_missing_slide_fails_the_save(monkeypatch, info, files):
     assert caption is None
 
 
+@pytest.mark.parametrize(
+    "info",
+    [{**IMAGE, "duration": 12.2}, {"entries": [IMAGE, {**IMAGE, "duration": 12.2}]}],
+)
+def test_video_without_formats_fails(monkeypatch, info):
+    fake_ytdlp(monkeypatch, info, ["01.jpg", "02.jpg"])
+    save, _ = saved(POST)
+    assert save["status"] == "failed"
+    assert "no downloadable formats" in save["error"]
+
+
 def test_reel_without_video_fails(monkeypatch):
     fake_ytdlp(monkeypatch, IMAGE)
     save, _ = saved(REEL)

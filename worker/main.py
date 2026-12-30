@@ -54,6 +54,8 @@ def download(save_id: int, url: str) -> str | None:
             raise RuntimeError(error_of(probe))
         info = json.loads(probe.stdout)
         slides = find_slides(url, info)
+        if any(s.get("duration") and not s.get("formats") for s in slides or []):
+            raise RuntimeError("Instagram returned a video with no downloadable formats")
         with storage.temp_file(probe.stdout) as info_file:
             command += [
                 "--load-info-json", str(info_file),
