@@ -18,7 +18,9 @@ JPEG = b"\xff\xd8data"
 @pytest.fixture(autouse=True)
 def data_dir(tmp_path, monkeypatch):
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
-    monkeypatch.setattr(storage, "COOKIES_FILE", tmp_path / "none.txt")
+    cookies = tmp_path / "cookies.txt"
+    cookies.write_text("cookie")
+    monkeypatch.setattr(storage, "COOKIES_FILE", cookies)
     db.init()
     return tmp_path
 
@@ -105,3 +107,13 @@ def test_download_error_fails_the_save(monkeypatch):
     fake_ytdlp(monkeypatch, VIDEO, returncode=1, stderr="ERROR: boom")
     save, _ = saved(REEL)
     assert (save["status"], save["error"]) == ("failed", "ERROR: boom")
+
+
+@pytest.mark.parametrize("content", [None, ""])
+def test_instagram_without_cookies_fails_loudly(monkeypatch, data_dir, content):
+    cookies = data_dir / "cookies.txt"
+    cookies.unlink() if content is None else cookies.write_text(content)
+    fake_ytdlp(monkeypatch, VIDEO, ["1.mp4"])
+    save, _ = saved(REEL)
+    assert save["status"] == "failed"
+    assert "cookies.txt is missing or empty" in save["error"]

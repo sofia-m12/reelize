@@ -44,6 +44,11 @@ def find_slides(url: str, info: dict) -> list[dict] | None:
 
 def download(save_id: int, url: str) -> str | None:
     with storage.cookies_copy() as cookies:
+        if is_instagram(url) and cookies is None:
+            raise RuntimeError(
+                "cookies.txt is missing or empty: export your Instagram cookies "
+                "to it, then run docker compose restart worker"
+            )
         command = ["yt-dlp", "--no-playlist", "--no-progress", "-S", "res:1080"]
         if is_instagram(url):
             command.append("--ignore-no-formats-error")
