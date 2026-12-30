@@ -9,3 +9,12 @@ dependencies = [
     "uvicorn>=0.58.0",
     "yt-dlp[curl-cffi,default]>=2026.12.12",
 ]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

@@ -98,6 +98,14 @@ def add_save(url: str, source: str, note: str | None) -> int:
         return cur.lastrowid
 
 
+def add_text(save_id: int, kind: str, text: str) -> None:
+    with connect() as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO texts (save_id, kind, text) VALUES (?, ?, ?)",
+            (save_id, kind, text),
+        )
+
+
 def claim_next_queued() -> sqlite3.Row | None:
     with connect() as conn:
         rows = conn.execute(

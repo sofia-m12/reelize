@@ -1,6 +1,8 @@
+import json
 import logging
 import subprocess
 import time
+from urllib.parse import urlsplit
 
 import db
 import storage
@@ -11,28 +13,75 @@ TIMEOUT_SECONDS = 300
 log = logging.getLogger("worker")
 
 
-def download(save_id: int, url: str) -> None:
+def is_instagram(url: str) -> bool:
+    host = urlsplit(url).hostname or ""
+    return host == "instagram.com" or host.endswith(".instagram.com")
+
+
+def run(command: list[str]) -> subprocess.CompletedProcess:
+    return subprocess.run(command, capture_output=True, text=True, timeout=TIMEOUT_SECONDS)
+
+
+def error_of(result: subprocess.CompletedProcess) -> str:
+    errors = [line for line in result.stderr.splitlines() if line.startswith("ERROR")]
+    return "\n".join(errors) or result.stderr[-1000:]
+
+
+def find_slides(url: str, info: dict) -> list[dict] | None:
+    entries = info.get("entries")
+    if not is_instagram(url):
+        if entries is not None:
+            raise RuntimeError("Playlists are not supported")
+        return None
+    if entries is not None:
+        return list(entries)
+    if info.get("formats") or info.get("url"):
+        return None
+    if urlsplit(url).path.startswith(("/reel/", "/reels/")):
+        raise RuntimeError("No video found in this reel")
+    return [info]
+
+
+def download(save_id: int, url: str) -> str | None:
     with storage.cookies_copy() as cookies:
-        command = [
-            "yt-dlp",
-            "--no-playlist",
-            "--no-progress",
-            "--force-overwrites",
-            "-S", "res:1080",
-            "--merge-output-format", "mp4",
-            "-o", str(storage.media_dir() / f"{save_id}.%(ext)s"),
-        ]
+        command = ["yt-dlp", "--no-playlist", "--no-progress", "-S", "res:1080"]
+        if is_instagram(url):
+            command.append("--ignore-no-formats-error")
         if cookies:
             command += ["--cookies", str(cookies)]
-        command += ["--", url]
-        result = subprocess.run(
-            command, capture_output=True, text=True, timeout=TIMEOUT_SECONDS
-        )
+        probe = run(command + ["-J", "--", url])
+        if probe.returncode != 0:
+            raise RuntimeError(error_of(probe))
+        info = json.loads(probe.stdout)
+        slides = find_slides(url, info)
+        with storage.temp_file(probe.stdout) as info_file:
+            command += [
+                "--load-info-json", str(info_file),
+                "--force-overwrites",
+                "--merge-output-format", "mp4",
+            ]
+            if slides is None:
+                download_video(save_id, command)
+            else:
+                download_slides(save_id, command, slides)
+    return info.get("description")
+
+
+def download_video(save_id: int, command: list[str]) -> None:
+    result = run(command + ["-o", str(storage.media_dir() / f"{save_id}.%(ext)s")])
     if result.returncode != 0:
-        errors = [line for line in result.stderr.splitlines() if line.startswith("ERROR")]
-        raise RuntimeError("\n".join(errors) or result.stderr[-1000:])
+        raise RuntimeError(error_of(result))
     if not any(storage.media_dir().glob(f"{save_id}.*")):
         raise RuntimeError("yt-dlp finished but saved no video")
+
+
+def download_slides(save_id: int, command: list[str], slides: list[dict]) -> None:
+    folder = storage.new_slides_dir(save_id)
+    name = "%(playlist_index)02d" if len(slides) > 1 else "01"
+    result = run(command + ["--write-thumbnail", "-o", str(folder / f"{name}.%(ext)s")])
+    missing = storage.finish_slides(folder, [bool(s.get("formats")) for s in slides])
+    if missing or not slides:
+        raise RuntimeError(f"Missing slides {missing}: {error_of(result)}")
 
 
 def process_next() -> bool:
@@ -41,7 +90,8 @@ def process_next() -> bool:
         return False
     log.info("save %s: downloading %s", save["id"], save["url"])
     try:
-        download(save["id"], save["url"])
+        if caption := download(save["id"], save["url"]):
+            db.add_text(save["id"], "caption", caption)
     except Exception as exc:
         log.error("save %s: failed: %s", save["id"], exc)
         db.set_status(save["id"], "failed", str(exc))

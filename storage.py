@@ -9,6 +9,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 COOKIES_FILE = Path("/cookies.txt")
+VIDEO_SUFFIXES = {".mp4", ".webm", ".mkv", ".mov"}
 
 
 def data_dir() -> Path:
@@ -25,6 +26,37 @@ def media_dir() -> Path:
     path = data_dir() / "media"
     path.mkdir(exist_ok=True)
     return path
+
+
+def new_slides_dir(save_id: int) -> Path:
+    path = media_dir() / str(save_id)
+    shutil.rmtree(path, ignore_errors=True)
+    path.mkdir()
+    return path
+
+
+def finish_slides(folder: Path, is_video: list[bool]) -> list[int]:
+    missing = []
+    for number, video in enumerate(is_video, 1):
+        files = [f for f in folder.glob(f"{number:02d}.*") if f.suffix != ".part"]
+        videos = [f for f in files if f.suffix in VIDEO_SUFFIXES]
+        images = [f for f in files if f not in videos]
+        if not (videos if video else images):
+            missing.append(number)
+        elif video:
+            for image in images:
+                image.unlink()
+        elif images[0].read_bytes()[:2] == b"\xff\xd8":
+            images[0].rename(images[0].with_suffix(".jpg"))
+    return missing
+
+
+@contextmanager
+def temp_file(content: str):
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "info.json"
+        path.write_text(content)
+        yield path
 
 
 @contextmanager
