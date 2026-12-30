@@ -51,13 +51,14 @@ def finish_slides(folder: Path, is_video: list[bool]) -> list[int]:
     missing = []
     for number, video in enumerate(is_video, 1):
         files = [f for f in folder.glob(f"{number:02d}.*") if f.suffix != ".part"]
-        videos = [f for f in files if f.suffix in VIDEO_SUFFIXES]
-        images = [f for f in files if f not in videos]
-        if not (videos if video else images):
+        merged = folder / f"{number:02d}.mp4"
+        images = [f for f in files if f.suffix not in VIDEO_SUFFIXES]
+        if not (merged in files if video else images):
             missing.append(number)
         elif video:
-            for image in images:
-                image.unlink()
+            for extra in files:
+                if extra != merged:
+                    extra.unlink()
         elif images[0].read_bytes()[:2] == b"\xff\xd8":
             images[0].rename(images[0].with_suffix(".jpg"))
     return missing
