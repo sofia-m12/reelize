@@ -7,6 +7,7 @@ from pydantic import BaseModel, field_validator
 
 URL = "https://openrouter.ai/api/v1/chat/completions"
 DEFAULT_MODEL = "nvidia/nemotron-3.5-super-vl:free"
+IMAGES_PER_REQUEST = 12
 UNAVAILABLE = {401, 402, 403, 404, 408, 429}
 
 SCREEN_PROMPT = (
@@ -73,8 +74,13 @@ def complete(content, **options) -> str:
 
 
 def read_screen(images: list[bytes]) -> str:
-    if not images:
-        return ""
+    batches = [
+        images[i : i + IMAGES_PER_REQUEST] for i in range(0, len(images), IMAGES_PER_REQUEST)
+    ]
+    return "\n".join(read_batch(batch) for batch in batches).strip()
+
+
+def read_batch(images: list[bytes]) -> str:
     content = [{"type": "text", "text": SCREEN_PROMPT}]
     for image in images:
         kind = "jpeg" if image[:2] == b"\xff\xd8" else "webp" if image[8:12] == b"WEBP" else "png"

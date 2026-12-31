@@ -122,3 +122,15 @@ def test_a_missing_key_waits_without_failing(monkeypatch):
     save_id = transcribed("01.jpg")
     worker.process_next()
     assert db.get_save(save_id)["status"] == "transcribed"
+
+
+def test_a_long_slideshow_is_read_in_batches_without_dropping_slides(monkeypatch):
+    requests = fake_model(
+        monkeypatch, reply("first"), reply("second"), reply(json.dumps(EXTRACTION))
+    )
+    save_id = transcribed(*(f"{n:02d}.jpg" for n in range(1, 15)))
+    worker.process_next()
+
+    sent = [str(r).count("data:image/jpeg;base64,") for r in requests[:2]]
+    assert sent == [12, 2]
+    assert db.get_text(save_id, "screen") == "first\nsecond"

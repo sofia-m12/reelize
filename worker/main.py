@@ -12,7 +12,7 @@ from worker import frames, github, model, transcribe
 POLL_SECONDS = 2
 TIMEOUT_SECONDS = 120
 RETRY_SECONDS = 900
-MAX_IMAGES = 16
+MAX_IMAGES = 24
 
 log = logging.getLogger("worker")
 paused_until = 0.0
