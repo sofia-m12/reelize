@@ -1,6 +1,7 @@
 import subprocess
 
 import pytest
+from faster_whisper.audio import decode_audio
 
 import db
 import storage
@@ -68,5 +69,19 @@ def test_video_without_an_audio_track_has_an_empty_transcript(data_dir):
     subprocess.run(
         ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=red:s=64x64:d=1", str(clip)],
         check=True,
+    )
+    assert transcribe.transcribe(clip) == ""
+
+
+def test_a_video_with_audio_can_be_decoded(monkeypatch, data_dir):
+    class Model:
+        def transcribe(self, path, **kwargs):
+            assert len(decode_audio(path)) > 0
+            return [], None
+
+    monkeypatch.setattr(transcribe, "load_model", Model)
+    clip = data_dir / "tone.mp4"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=d=1", str(clip)], check=True
     )
     assert transcribe.transcribe(clip) == ""
