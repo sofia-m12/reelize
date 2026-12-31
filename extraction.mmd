@@ -1,0 +1,23 @@
+flowchart TD
+    A["Caption + transcript + on-screen text"] --> B["One model call"]
+    B --> C["description<br/>what the reel is about"]
+    B --> D["collection<br/>one of 7 presets, or Unsorted"]
+    B --> E["tags"]
+    B --> F["items: recommended tools only<br/>name, type, url if shown<br/>(repo, library, framework, tool, site)"]
+
+    F --> G{"Code check, per item:<br/>github.com link,<br/>or repo in owner/name form?"}
+    G -- yes --> H["GitHub lookup<br/>stars, last commit, license"]
+    G -- no --> I["Store as is"]
+
+    H --> J{"Result?"}
+    J -- found --> K["Store with repo details"]
+    J -- "repo doesn't exist" --> L["Drop the item"]
+    J -- "rate limit or outage" --> M["Store with blank details"]
+
+    C --> S[("SQLite")]
+    D --> S
+    E --> S
+    I --> S
+    K --> S
+    M --> S
+    S --> R["Save marked ready"]
