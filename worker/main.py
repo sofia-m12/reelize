@@ -7,12 +7,15 @@ from urllib.parse import urlsplit
 
 import db
 import storage
-from worker import transcribe
+from worker import frames, model, transcribe
 
 POLL_SECONDS = 2
 TIMEOUT_SECONDS = 120
+RETRY_SECONDS = 900
+MAX_IMAGES = 16
 
 log = logging.getLogger("worker")
+paused_until = 0.0
 
 
 def run(command: list[str]) -> subprocess.CompletedProcess:
@@ -111,7 +114,36 @@ def transcribe_save(save) -> None:
         db.add_text(save["id"], "transcript", text)
 
 
-STAGES = {"downloaded": (transcribe_save, "transcribed")}
+def read_screen(save_id: int) -> str:
+    videos, images = storage.media_of(save_id)
+    with storage.work_dir() as folder:
+        found = [frame for video in videos for frame in frames.extract(video, folder)]
+        cover = images[0] if images else frames.sharpest(found) if found else None
+        if cover:
+            storage.save_thumbnail(save_id, cover)
+        chosen = frames.spread(images + found, MAX_IMAGES)
+        return model.read_screen([storage.read_bytes(path) for path in chosen])
+
+
+def extract_save(save) -> None:
+    save_id = save["id"]
+    if db.get_text(save_id, "screen") is None:
+        db.add_text(save_id, "screen", read_screen(save_id))
+    texts = {kind: db.get_text(save_id, kind) for kind in ("caption", "transcript", "screen")}
+    found = model.extract(texts, db.collection_names())
+    db.save_extraction(
+        save_id,
+        found.description,
+        found.tags,
+        found.collection,
+        [item.model_dump() for item in found.items],
+    )
+
+
+STAGES = {
+    "downloaded": (transcribe_save, "transcribed"),
+    "transcribed": (extract_save, "extracted"),
+}
 
 
 def download_next() -> bool:
@@ -130,12 +162,18 @@ def download_next() -> bool:
 
 
 def run_next_stage() -> bool:
-    save = db.next_with_status(list(STAGES))
+    global paused_until
+    waiting = time.monotonic() < paused_until
+    ready = [s for s in STAGES if not (waiting and s == "transcribed")]
+    save = db.next_with_status(ready)
     if save is None:
         return False
     stage, next_status = STAGES[save["status"]]
     try:
         stage(save)
+    except model.ModelUnavailable as exc:
+        paused_until = time.monotonic() + RETRY_SECONDS
+        log.warning("save %s: waiting for the model: %s", save["id"], exc)
     except Exception as exc:
         fail(save["id"], exc)
     else:

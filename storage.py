@@ -43,6 +43,22 @@ def media_of(save_id: int) -> tuple[list[Path], list[Path]]:
     return videos, images
 
 
+def read_bytes(path: Path) -> bytes:
+    return path.read_bytes()
+
+
+def save_thumbnail(save_id: int, image: Path) -> None:
+    folder = data_dir() / "thumbnails"
+    folder.mkdir(exist_ok=True)
+    shutil.copyfile(image, folder / f"{save_id}.jpg")
+
+
+@contextmanager
+def work_dir():
+    with tempfile.TemporaryDirectory() as tmp:
+        yield Path(tmp)
+
+
 def video_template(save_id: int) -> str:
     return str(media_dir() / f"{save_id}.%(ext)s")
 

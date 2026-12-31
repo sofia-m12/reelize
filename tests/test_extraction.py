@@ -1,0 +1,124 @@
+import json
+import subprocess
+
+import httpx
+import pytest
+
+import db
+import storage
+from worker import main as worker
+
+EXTRACTION = {
+    "description": "An animated card",
+    "collection": "UI components",
+    "tags": ["react", "css", "cards", "hover", "extra"],
+    "items": [{"name": "motion", "kind": "library", "url": None}],
+}
+
+
+@pytest.fixture(autouse=True)
+def data_dir(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(worker, "paused_until", 0)
+    db.init()
+    return tmp_path
+
+
+def reply(content, status=200):
+    body = {"choices": [{"message": {"content": content}}]}
+    return httpx.Response(status, json=body, request=httpx.Request("POST", "http://test"))
+
+
+def fake_model(monkeypatch, *replies):
+    requests = []
+    queue = list(replies)
+
+    def post(url, **kwargs):
+        requests.append(kwargs["json"])
+        return queue.pop(0)
+
+    monkeypatch.setattr(httpx, "post", post)
+    return requests
+
+
+def transcribed(*files):
+    save_id = db.add_save("https://www.instagram.com/p/abc/", "instagram", None)
+    db.set_status(save_id, "transcribed")
+    folder = storage.media_dir() / str(save_id)
+    folder.mkdir()
+    for name in files:
+        (folder / name).write_bytes(b"\xff\xd8data")
+    return save_id
+
+
+def good():
+    return [reply("const card = 1"), reply(json.dumps(EXTRACTION))]
+
+
+def test_a_transcribed_save_is_extracted(monkeypatch):
+    requests = fake_model(monkeypatch, *good())
+    save_id = transcribed("01.jpg", "02.jpg")
+    db.add_text(save_id, "caption", "my caption")
+    worker.process_next()
+
+    save = db.get_save(save_id)
+    assert (save["status"], save["summary"]) == ("extracted", "An animated card")
+    assert json.loads(save["tags"]) == ["react", "css", "cards", "hover"]
+    assert db.get_collection(save_id) == "UI components"
+    assert [(i["name"], i["kind"]) for i in db.get_items(save_id)] == [("motion", "library")]
+    assert db.get_text(save_id, "screen") == "const card = 1"
+    assert str(requests[0]).count("data:image/jpeg;base64,") == 2
+    assert "my caption" in str(requests[1]) and "const card = 1" in str(requests[1])
+
+
+def test_video_frames_are_sent_and_a_thumbnail_is_kept(monkeypatch, data_dir):
+    requests = fake_model(monkeypatch, *good())
+    save_id = transcribed()
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=red:s=64x64:d=2",
+         str(storage.media_dir() / str(save_id) / "01.mp4")],
+        check=True,
+    )
+    worker.process_next()
+    assert str(requests[0]).count("data:image/jpeg;base64,") == 1
+    assert (data_dir / "thumbnails" / f"{save_id}.jpg").stat().st_size > 0
+
+
+def test_an_unknown_collection_is_left_unsorted(monkeypatch):
+    fake_model(monkeypatch, reply(""), reply(json.dumps({**EXTRACTION, "collection": "Cats"})))
+    save_id = transcribed("01.jpg")
+    worker.process_next()
+    assert db.get_save(save_id)["status"] == "extracted"
+    assert db.get_collection(save_id) is None
+
+
+def test_output_that_does_not_match_fails_the_save(monkeypatch):
+    fake_model(monkeypatch, reply("text"), reply('{"description": 1}'))
+    save_id = transcribed("01.jpg")
+    worker.process_next()
+    assert db.get_save(save_id)["status"] == "failed"
+
+
+def test_rate_limit_waits_without_failing_or_rereading_the_screen(monkeypatch):
+    requests = fake_model(
+        monkeypatch, reply("text"), reply("", 429), reply(json.dumps(EXTRACTION))
+    )
+    save_id = transcribed("01.jpg")
+    worker.process_next()
+    save = db.get_save(save_id)
+    assert (save["status"], save["error"]) == ("transcribed", None)
+
+    assert worker.process_next() is False
+    assert len(requests) == 2
+
+    monkeypatch.setattr(worker, "paused_until", 0)
+    worker.process_next()
+    assert db.get_save(save_id)["status"] == "extracted"
+    assert len(requests) == 3
+
+
+def test_a_missing_key_waits_without_failing(monkeypatch):
+    monkeypatch.setenv("OPENROUTER_API_KEY", "")
+    save_id = transcribed("01.jpg")
+    worker.process_next()
+    assert db.get_save(save_id)["status"] == "transcribed"
