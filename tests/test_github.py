@@ -76,6 +76,8 @@ def test_an_outage_keeps_the_item_with_blank_details(monkeypatch, status):
         {"name": "Next.js/React", "kind": "framework"},
         {"name": "site", "kind": "site", "url": "https://example.com/a/b"},
         {"name": "topics", "url": "https://github.com/topics/react"},
+        {"name": "group/project", "kind": "repo", "url": "https://gitlab.com/group/project"},
+        {"name": "org/model", "kind": "repo", "url": "huggingface.co/org/model"},
     ],
 )
 def test_things_that_are_not_repos_are_never_looked_up(monkeypatch, item):

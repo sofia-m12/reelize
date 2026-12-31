@@ -18,6 +18,8 @@ def repo_of(kind: str, name: str, url: str | None) -> str | None:
         if len(path) >= 2 and path[0] not in NOT_OWNERS:
             return f"{path[0]}/{path[1].removesuffix('.git')}"
         return None
+    if parts.hostname:
+        return None
     if kind == "repo" and OWNER_NAME.fullmatch(name):
         return name
     return None
