@@ -7,6 +7,8 @@ from pydantic import BaseModel, field_validator
 
 URL = "https://openrouter.ai/api/v1/chat/completions"
 DEFAULT_MODEL = "nvidia/nemotron-3.5-super-vl:free"
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+GEMINI_MODEL = "gemini-3.8-flash"
 IMAGES_PER_REQUEST = 12
 UNAVAILABLE = {401, 402, 403, 404, 408, 429}
 
@@ -45,31 +47,38 @@ class Extraction(BaseModel):
         return tags[:4]
 
 
+def endpoint(options: dict) -> tuple[str, str, str, dict]:
+    if key := os.environ.get("GEMINI_API_KEY"):
+        model = os.environ.get("GEMINI_MODEL") or GEMINI_MODEL
+        options = {name: value for name, value in options.items() if name != "provider"}
+        return GEMINI_URL, key, model, options
+    if key := os.environ.get("OPENROUTER_API_KEY"):
+        return URL, key, os.environ.get("OPENROUTER_MODEL") or DEFAULT_MODEL, options
+    raise ModelUnavailable("set GEMINI_API_KEY or OPENROUTER_API_KEY")
+
+
 def complete(content, **options) -> str:
-    key = os.environ.get("OPENROUTER_API_KEY")
-    if not key:
-        raise ModelUnavailable("OPENROUTER_API_KEY is not set")
-    body = {
-        "model": os.environ.get("OPENROUTER_MODEL") or DEFAULT_MODEL,
-        "messages": [{"role": "user", "content": content}],
-        **options,
-    }
+    url, key, model, options = endpoint(options)
+    body = {"model": model, "messages": [{"role": "user", "content": content}], **options}
     try:
         response = httpx.post(
-            URL, json=body, headers={"Authorization": f"Bearer {key}"}, timeout=180
+            url, json=body, headers={"Authorization": f"Bearer {key}"}, timeout=180
         )
     except httpx.TransportError as exc:
-        raise ModelUnavailable(f"could not reach OpenRouter: {exc}") from exc
+        raise ModelUnavailable(f"could not reach the model: {exc}") from exc
     try:
         data = response.json()
     except ValueError:
         data = {}
+    if isinstance(data, list):
+        data = data[0] if data else {}
     error = data.get("error")
     status = error.get("code", response.status_code) if error else response.status_code
-    if status in UNAVAILABLE or status >= 500:
-        raise ModelUnavailable(f"OpenRouter {status}: {error or response.text[:300]}")
+    message = f"model error {status}: {error or response.text[:300]}"
+    if status in UNAVAILABLE or status >= 500 or "API key" in message:
+        raise ModelUnavailable(message)
     if error or status >= 400:
-        raise RuntimeError(f"OpenRouter {status}: {error or response.text[:300]}")
+        raise RuntimeError(message)
     return data["choices"][0]["message"]["content"] or ""
 
 

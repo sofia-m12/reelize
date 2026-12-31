@@ -11,5 +11,6 @@ def no_network(request, monkeypatch):
         raise AssertionError("a test tried to reach the network")
 
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
+    monkeypatch.setenv("GEMINI_API_KEY", "")
     monkeypatch.setattr(httpx, "post", refuse)
     monkeypatch.setattr(httpx, "get", refuse)
