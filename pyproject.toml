@@ -3,8 +3,10 @@ name = "reelize"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
+    "av<19",
     "fastapi>=0.170.1",
     "faster-whisper>=1.2.1",
+    "httpx>=0.29.0",
     "python-dotenv>=1.2.5",
     "uvicorn>=0.58.0",
     "yt-dlp[curl-cffi,default]>=2026.12.12",
@@ -18,3 +20,5 @@ dev = [
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
+addopts = "-m 'not live'"
+markers = ["live: calls the real service or model; needs network and keys"]

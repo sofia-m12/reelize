@@ -124,3 +124,11 @@ def test_other_sources_need_no_cookies(monkeypatch, data_dir):
     fake_ytdlp(monkeypatch, VIDEO, ["1.mp4"])
     save, _ = saved("https://www.youtube.com/watch?v=abc", "youtube")
     assert save["status"] == "downloaded"
+
+
+@pytest.mark.live
+def test_real_ytdlp_downloads_a_public_video(data_dir):
+    (data_dir / "cookies.txt").unlink()
+    save, _ = saved("https://www.youtube.com/watch?v=jNQXAC9IVRw", "youtube")
+    assert (save["status"], save["error"]) == ("downloaded", None)
+    assert (data_dir / "media" / "1.mp4").stat().st_size > 100_000

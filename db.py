@@ -1,3 +1,4 @@
+import json
 import sqlite3
 from contextlib import contextmanager
 
@@ -128,6 +129,66 @@ def claim_next_queued() -> sqlite3.Row | None:
                RETURNING id, url, source"""
         ).fetchall()
         return rows[0] if rows else None
+
+
+def collection_names() -> list[str]:
+    with connect() as conn:
+        return [row["name"] for row in conn.execute("SELECT name FROM collections ORDER BY id")]
+
+
+def save_extraction(
+    save_id: int, summary: str, tags: list[str], collection: str, items: list[dict]
+) -> None:
+    with connect() as conn:
+        conn.execute(
+            "UPDATE saves SET summary = ?, tags = ?, "
+            "collection_id = (SELECT id FROM collections WHERE name = ?) WHERE id = ?",
+            (summary, json.dumps(tags), collection, save_id),
+        )
+        conn.execute("DELETE FROM items WHERE save_id = ?", (save_id,))
+        conn.executemany(
+            "INSERT OR IGNORE INTO items (save_id, kind, name, url) VALUES (?, ?, ?, ?)",
+            [(save_id, item["kind"], item["name"], item["url"]) for item in items],
+        )
+
+
+def get_collection(save_id: int) -> str | None:
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT c.name FROM saves s JOIN collections c ON c.id = s.collection_id "
+            "WHERE s.id = ?",
+            (save_id,),
+        ).fetchone()
+        return row["name"] if row else None
+
+
+def get_items(save_id: int) -> list[sqlite3.Row]:
+    with connect() as conn:
+        return conn.execute(
+            "SELECT * FROM items WHERE save_id = ? ORDER BY id", (save_id,)
+        ).fetchall()
+
+
+def set_repo_details(item_id: int, stars: int, last_commit: str, license: str | None) -> None:
+    with connect() as conn:
+        conn.execute(
+            "UPDATE items SET stars = ?, last_commit = ?, license = ? WHERE id = ?",
+            (stars, last_commit, license, item_id),
+        )
+
+
+def delete_item(item_id: int) -> None:
+    with connect() as conn:
+        conn.execute("DELETE FROM items WHERE id = ?", (item_id,))
+
+
+def next_with_status(statuses: list[str]) -> sqlite3.Row | None:
+    marks = ", ".join("?" * len(statuses))
+    with connect() as conn:
+        return conn.execute(
+            f"SELECT * FROM saves WHERE status IN ({marks}) "
+            "ORDER BY error IS NOT NULL, updated_at, id LIMIT 1", statuses
+        ).fetchone()
 
 
 def set_status(save_id: int, status: str, error: str | None = None) -> None:
