@@ -3,7 +3,10 @@ import pytest
 
 
 @pytest.fixture(autouse=True)
-def no_network(monkeypatch):
+def no_network(request, monkeypatch):
+    if request.node.get_closest_marker("live"):
+        return
+
     def refuse(*args, **kwargs):
         raise AssertionError("a test tried to reach the network")
 

@@ -2,6 +2,7 @@ import httpx
 import pytest
 
 import db
+from worker import github
 from worker import main as worker
 
 
@@ -83,3 +84,17 @@ def test_things_that_are_not_repos_are_never_looked_up(monkeypatch, item):
     worker.process_next()
     assert asked == []
     assert len(db.get_items(save_id)) == 1
+
+
+@pytest.mark.live
+def test_real_github_returns_repo_details():
+    found = github.details("pallets/flask")
+    assert found["stars"] > 1000
+    assert found["license"] == "BSD-3-Clause"
+    assert found["last_commit"].startswith("20")
+
+
+@pytest.mark.live
+def test_real_github_reports_a_missing_repo():
+    with pytest.raises(github.NotFound):
+        github.details("pallets/this-repo-does-not-exist-8d1f")

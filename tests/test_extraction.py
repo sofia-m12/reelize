@@ -1,5 +1,6 @@
 import json
 import subprocess
+from pathlib import Path
 
 import httpx
 import pytest
@@ -7,6 +8,7 @@ import pytest
 import db
 import storage
 from worker import main as worker
+from worker import model
 
 EXTRACTION = {
     "description": "An animated card",
@@ -134,3 +136,17 @@ def test_a_long_slideshow_is_read_in_batches_without_dropping_slides(monkeypatch
     sent = [str(r).count("data:image/jpeg;base64,") for r in requests[:2]]
     assert sent == [12, 2]
     assert db.get_text(save_id, "screen") == "first\nsecond"
+
+
+@pytest.mark.live
+def test_real_model_reads_text_from_an_image():
+    image = Path(__file__).parent / "fixtures" / "screen.jpg"
+    assert "pallets/flask" in model.read_screen([image.read_bytes()]).lower()
+
+
+@pytest.mark.live
+def test_real_model_returns_the_expected_shape():
+    texts = {"caption": "Use the motion library to animate React cards", "screen": None}
+    found = model.extract(texts, db.collection_names())
+    assert found.collection in [*db.collection_names(), "Unsorted"]
+    assert any("motion" in item.name.lower() for item in found.items)

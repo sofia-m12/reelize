@@ -1,4 +1,5 @@
 import subprocess
+from pathlib import Path
 
 import pytest
 from faster_whisper.audio import decode_audio
@@ -85,3 +86,12 @@ def test_a_video_with_audio_can_be_decoded(monkeypatch, data_dir):
         ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=d=1", str(clip)], check=True
     )
     assert transcribe.transcribe(clip) == ""
+
+
+@pytest.mark.live
+def test_real_whisper_hears_the_words(monkeypatch):
+    models = Path(__file__).parents[1] / "data" / "models"
+    models.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(storage, "models_dir", lambda: models)
+    heard = transcribe.transcribe(Path(__file__).parent / "fixtures" / "speech.wav")
+    assert "animated card" in heard.lower()
