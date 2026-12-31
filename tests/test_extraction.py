@@ -171,3 +171,16 @@ def test_a_save_waiting_for_the_model_shows_the_error(monkeypatch):
 
     save = db.get_save(save_id)
     assert (save["status"], save["error"]) == ("transcribed", "both models are busy")
+
+
+def test_a_save_that_keeps_waiting_does_not_block_the_next_one(monkeypatch):
+    fake_model(monkeypatch, reply("", 503), *good())
+    monkeypatch.setattr(worker, "paused_until", 0)
+    stuck = transcribed("01.jpg")
+    healthy = transcribed("01.jpg")
+    worker.process_next()
+
+    monkeypatch.setattr(worker, "paused_until", 0)
+    worker.process_next()
+    assert db.get_save(healthy)["status"] == "extracted"
+    assert db.get_save(stuck)["status"] == "transcribed"

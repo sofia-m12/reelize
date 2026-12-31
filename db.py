@@ -186,7 +186,8 @@ def next_with_status(statuses: list[str]) -> sqlite3.Row | None:
     marks = ", ".join("?" * len(statuses))
     with connect() as conn:
         return conn.execute(
-            f"SELECT * FROM saves WHERE status IN ({marks}) ORDER BY id LIMIT 1", statuses
+            f"SELECT * FROM saves WHERE status IN ({marks}) "
+            "ORDER BY error IS NOT NULL, updated_at, id LIMIT 1", statuses
         ).fetchone()
 
 
