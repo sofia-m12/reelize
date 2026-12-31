@@ -150,3 +150,9 @@ def test_real_model_returns_the_expected_shape():
     found = model.extract(texts, db.collection_names())
     assert found.collection in [*db.collection_names(), "Unsorted"]
     assert any("motion" in item.name.lower() for item in found.items)
+
+
+@pytest.mark.live
+def test_real_model_invents_no_items():
+    texts = {"caption": "Three habits that make your UI feel faster"}
+    assert model.extract(texts, db.collection_names()).items == []
