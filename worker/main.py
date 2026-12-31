@@ -7,7 +7,7 @@ from urllib.parse import urlsplit
 
 import db
 import storage
-from worker import frames, model, transcribe
+from worker import frames, github, model, transcribe
 
 POLL_SECONDS = 2
 TIMEOUT_SECONDS = 120
@@ -140,9 +140,23 @@ def extract_save(save) -> None:
     )
 
 
+def add_repo_details(save) -> None:
+    for item in db.get_items(save["id"]):
+        if not (repo := github.repo_of(item["kind"], item["name"], item["url"])):
+            continue
+        try:
+            found = github.details(repo)
+        except github.NotFound:
+            db.delete_item(item["id"])
+        else:
+            if found:
+                db.set_repo_details(item["id"], **found)
+
+
 STAGES = {
     "downloaded": (transcribe_save, "transcribed"),
     "transcribed": (extract_save, "extracted"),
+    "extracted": (add_repo_details, "ready"),
 }
 
 

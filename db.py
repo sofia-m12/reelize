@@ -169,6 +169,19 @@ def get_items(save_id: int) -> list[sqlite3.Row]:
         ).fetchall()
 
 
+def set_repo_details(item_id: int, stars: int, last_commit: str, license: str | None) -> None:
+    with connect() as conn:
+        conn.execute(
+            "UPDATE items SET stars = ?, last_commit = ?, license = ? WHERE id = ?",
+            (stars, last_commit, license, item_id),
+        )
+
+
+def delete_item(item_id: int) -> None:
+    with connect() as conn:
+        conn.execute("DELETE FROM items WHERE id = ?", (item_id,))
+
+
 def next_with_status(statuses: list[str]) -> sqlite3.Row | None:
     marks = ", ".join("?" * len(statuses))
     with connect() as conn:
