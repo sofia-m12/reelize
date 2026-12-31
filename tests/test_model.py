@@ -92,3 +92,19 @@ def test_when_both_models_fail_the_error_names_both(monkeypatch):
         model.complete("hello")
     for part in ["gemini-3.8-flash", "busy", "gemini-3.5-flash-lite", "bad image"]:
         assert part in str(failure.value)
+
+
+def test_flash_gets_60_seconds_and_flash_lite_180(monkeypatch):
+    answer_by_model(
+        monkeypatch,
+        {"gemini-3.8-flash": (503, "busy"), "gemini-3.5-flash-lite": (200, "hi")},
+    )
+    fake, waits = httpx.post, []
+
+    def post(url, **kwargs):
+        waits.append(kwargs["timeout"])
+        return fake(url, **kwargs)
+
+    monkeypatch.setattr(httpx, "post", post)
+    model.complete("hello")
+    assert waits == [60, 180]

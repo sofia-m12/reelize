@@ -12,6 +12,8 @@ GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/compl
 GEMINI_MODEL = "gemini-3.8-flash"
 GEMINI_FALLBACK_MODEL = "gemini-3.5-flash-lite"
 IMAGES_PER_REQUEST = 12
+TIMEOUT_SECONDS = 180
+PRIMARY_TIMEOUT_SECONDS = 60
 UNAVAILABLE = {401, 402, 403, 404, 408, 429}
 
 SCREEN_PROMPT = (
@@ -72,8 +74,9 @@ def complete_with_gemini(key: str, content, options: dict) -> str:
     ]
     failures = {}
     for name in dict.fromkeys(names):
+        timeout = TIMEOUT_SECONDS if name == names[-1] else PRIMARY_TIMEOUT_SECONDS
         try:
-            return request(GEMINI_URL, key, name, content, options)
+            return request(GEMINI_URL, key, name, content, options, timeout)
         except (ModelUnavailable, RuntimeError) as exc:
             log.warning("%s failed: %s", name, exc)
             failures[name] = exc
@@ -83,11 +86,13 @@ def complete_with_gemini(key: str, content, options: dict) -> str:
     raise RuntimeError(message)
 
 
-def request(url: str, key: str, model: str, content, options: dict) -> str:
+def request(
+    url: str, key: str, model: str, content, options: dict, timeout: int = TIMEOUT_SECONDS
+) -> str:
     body = {"model": model, "messages": [{"role": "user", "content": content}], **options}
     try:
         response = httpx.post(
-            url, json=body, headers={"Authorization": f"Bearer {key}"}, timeout=180
+            url, json=body, headers={"Authorization": f"Bearer {key}"}, timeout=timeout
         )
     except httpx.TransportError as exc:
         raise ModelUnavailable(f"could not reach the model: {exc}") from exc
