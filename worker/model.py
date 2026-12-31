@@ -28,7 +28,10 @@ EXTRACT_PROMPT = (
     "framework, tool or site that is named anywhere in the material, including the caption, "
     "even if only mentioned once or without a url. For example, \"build forms with the zod "
     "library\" names zod. List only names that appear in the material, and return no items "
-    "if none are named. Only give a url that appears in the material."
+    "if none are named. Only give a url that appears in the material. Set role to "
+    "\"recommended\" for what the reel itself presents or talks about, and to "
+    "\"shown_in_screenshot\" for names that only appear in the menus, buttons, badges, lists "
+    "or footer of a website or app being shown."
 )
 
 
@@ -43,6 +46,7 @@ class Item(BaseModel):
     name: str
     kind: Literal["repo", "library", "framework", "tool", "site"]
     url: str | None
+    role: Literal["recommended", "shown_in_screenshot"]
 
 
 class Extraction(BaseModel):
@@ -55,6 +59,11 @@ class Extraction(BaseModel):
     @classmethod
     def at_most_four(cls, tags: list[str]) -> list[str]:
         return tags[:4]
+
+    @field_validator("items")
+    @classmethod
+    def only_recommended(cls, items: list[Item]) -> list[Item]:
+        return [item for item in items if item.role == "recommended"]
 
 
 def complete(content, **options) -> str:

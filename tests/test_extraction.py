@@ -14,7 +14,10 @@ EXTRACTION = {
     "description": "An animated card",
     "collection": "UI components",
     "tags": ["react", "css", "cards", "hover", "extra"],
-    "items": [{"name": "motion", "kind": "library", "url": None}],
+    "items": [
+        {"name": "motion", "kind": "library", "url": None, "role": "recommended"},
+        {"name": "Chrome", "kind": "tool", "url": None, "role": "shown_in_screenshot"},
+    ],
 }
 
 
@@ -184,3 +187,27 @@ def test_a_save_that_keeps_waiting_does_not_block_the_next_one(monkeypatch):
     worker.process_next()
     assert db.get_save(healthy)["status"] == "extracted"
     assert db.get_save(stuck)["status"] == "transcribed"
+
+
+@pytest.mark.live
+def test_real_model_skips_names_from_a_shown_websites_menus():
+    screen = (
+        "JSON Crack\njsoncrack.com\nVS Code\nChrome\nEmbed\nOpen Source\nUpgrade\n"
+        "Editor\nGitHub\n44,609\nVisualize JSON into interactive graphs\nGo to Editor\n"
+        "Turns messy JSON into a graph that's easy to read"
+    )
+    texts = {"caption": "Some websites I wish I knew sooner", "screen": screen}
+    found = model.extract(texts, db.collection_names())
+    assert [item.name.lower().replace(" ", "") for item in found.items] == ["jsoncrack"]
+
+
+@pytest.mark.live
+def test_real_model_skips_names_from_a_shown_websites_menus():
+    screen = (
+        "JSON Crack\njsoncrack.com\nVS Code\nChrome\nEmbed\nOpen Source\nUpgrade\n"
+        "Editor\nGitHub\n44,609\nVisualize JSON into interactive graphs\nGo to Editor\n"
+        "Turns messy JSON into a graph that's easy to read"
+    )
+    texts = {"caption": "Some websites I wish I knew sooner", "screen": screen}
+    found = model.extract(texts, db.collection_names())
+    assert [item.name.lower().replace(" ", "") for item in found.items] == ["jsoncrack"]
