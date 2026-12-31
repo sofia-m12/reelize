@@ -9,6 +9,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 COOKIES_FILE = Path("/cookies.txt")
+VIDEO_SUFFIXES = {".mp4", ".webm", ".mkv", ".mov"}
 
 
 def data_dir() -> Path:
@@ -25,6 +26,21 @@ def media_dir() -> Path:
     path = data_dir() / "media"
     path.mkdir(exist_ok=True)
     return path
+
+
+def models_dir() -> Path:
+    path = data_dir() / "models"
+    path.mkdir(exist_ok=True)
+    return path
+
+
+def media_of(save_id: int) -> tuple[list[Path], list[Path]]:
+    folder = media_dir() / str(save_id)
+    files = folder.iterdir() if folder.is_dir() else media_dir().glob(f"{save_id}.*")
+    files = sorted(f for f in files if f.suffix != ".part")
+    videos = [f for f in files if f.suffix in VIDEO_SUFFIXES]
+    images = [f for f in files if f.suffix not in VIDEO_SUFFIXES]
+    return videos, images
 
 
 def video_template(save_id: int) -> str:

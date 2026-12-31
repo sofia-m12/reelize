@@ -7,10 +7,10 @@ from urllib.parse import urlsplit
 
 import db
 import storage
+from worker import transcribe
 
 POLL_SECONDS = 2
 TIMEOUT_SECONDS = 120
-VIDEO_SUFFIXES = {".mp4", ".webm", ".mkv", ".mov"}
 
 log = logging.getLogger("worker")
 
@@ -85,7 +85,7 @@ def finish_slides(folder: Path, is_video: list[bool]) -> list[int]:
     for number, video in enumerate(is_video, 1):
         files = storage.slide_files(folder, number)
         merged = [f for f in files if f.name == f"{number:02d}.mp4"]
-        images = [f for f in files if f.suffix not in VIDEO_SUFFIXES]
+        images = [f for f in files if f.suffix not in storage.VIDEO_SUFFIXES]
         if not (merged if video else images):
             missing.append(number)
         elif video:
@@ -104,7 +104,17 @@ def download_slides(save_id: int, command: list[str], slides: list[dict]) -> Non
         raise RuntimeError(f"Missing slides {missing}: {error_of(result)}")
 
 
-def process_next() -> bool:
+def transcribe_save(save) -> None:
+    videos, _ = storage.media_of(save["id"])
+    if videos:
+        text = "\n".join(transcribe.transcribe(video) for video in videos).strip()
+        db.add_text(save["id"], "transcript", text)
+
+
+STAGES = {"downloaded": (transcribe_save, "transcribed")}
+
+
+def download_next() -> bool:
     save = db.claim_next_queued()
     if save is None:
         return False
@@ -113,12 +123,38 @@ def process_next() -> bool:
         if caption := download(save["id"], save["url"], save["source"]):
             db.add_text(save["id"], "caption", caption)
     except Exception as exc:
-        log.error("save %s: failed: %s", save["id"], exc)
-        db.set_status(save["id"], "failed", str(exc))
+        fail(save["id"], exc)
     else:
-        db.set_status(save["id"], "downloaded")
-        log.info("save %s: downloaded", save["id"])
+        advance(save["id"], "downloaded")
     return True
+
+
+def run_next_stage() -> bool:
+    save = db.next_with_status(list(STAGES))
+    if save is None:
+        return False
+    stage, next_status = STAGES[save["status"]]
+    try:
+        stage(save)
+    except Exception as exc:
+        fail(save["id"], exc)
+    else:
+        advance(save["id"], next_status)
+    return True
+
+
+def advance(save_id: int, status: str) -> None:
+    db.set_status(save_id, status)
+    log.info("save %s: %s", save_id, status)
+
+
+def fail(save_id: int, exc: Exception) -> None:
+    log.error("save %s: failed: %s", save_id, exc)
+    db.set_status(save_id, "failed", str(exc))
+
+
+def process_next() -> bool:
+    return download_next() or run_next_stage()
 
 
 def main() -> None:

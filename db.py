@@ -130,6 +130,14 @@ def claim_next_queued() -> sqlite3.Row | None:
         return rows[0] if rows else None
 
 
+def next_with_status(statuses: list[str]) -> sqlite3.Row | None:
+    marks = ", ".join("?" * len(statuses))
+    with connect() as conn:
+        return conn.execute(
+            f"SELECT * FROM saves WHERE status IN ({marks}) ORDER BY id LIMIT 1", statuses
+        ).fetchone()
+
+
 def set_status(save_id: int, status: str, error: str | None = None) -> None:
     with connect() as conn:
         conn.execute(
