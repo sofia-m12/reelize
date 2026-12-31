@@ -188,6 +188,7 @@ def run_next_stage() -> bool:
     except model.ModelUnavailable as exc:
         paused_until = time.monotonic() + RETRY_SECONDS
         log.warning("save %s: waiting for the model: %s", save["id"], exc)
+        db.set_status(save["id"], save["status"], str(exc))
     except Exception as exc:
         fail(save["id"], exc)
     else:

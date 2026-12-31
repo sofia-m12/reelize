@@ -1,4 +1,5 @@
 import base64
+import logging
 import os
 from typing import Literal
 
@@ -9,6 +10,7 @@ URL = "https://openrouter.ai/api/v1/chat/completions"
 DEFAULT_MODEL = "nvidia/nemotron-3.5-super-vl:free"
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
 GEMINI_MODEL = "gemini-3.8-flash"
+GEMINI_FALLBACK_MODEL = "gemini-3.5-flash-lite"
 IMAGES_PER_REQUEST = 12
 UNAVAILABLE = {401, 402, 403, 404, 408, 429}
 
@@ -26,6 +28,9 @@ EXTRACT_PROMPT = (
     "library\" names zod. List only names that appear in the material, and return no items "
     "if none are named. Only give a url that appears in the material."
 )
+
+
+log = logging.getLogger(__name__)
 
 
 class ModelUnavailable(Exception):
@@ -50,18 +55,35 @@ class Extraction(BaseModel):
         return tags[:4]
 
 
-def endpoint(options: dict) -> tuple[str, str, str, dict]:
+def complete(content, **options) -> str:
     if key := os.environ.get("GEMINI_API_KEY"):
-        model = os.environ.get("GEMINI_MODEL") or GEMINI_MODEL
-        options = {name: value for name, value in options.items() if name != "provider"}
-        return GEMINI_URL, key, model, options
+        return complete_with_gemini(key, content, options)
     if key := os.environ.get("OPENROUTER_API_KEY"):
-        return URL, key, os.environ.get("OPENROUTER_MODEL") or DEFAULT_MODEL, options
+        name = os.environ.get("OPENROUTER_MODEL") or DEFAULT_MODEL
+        return request(URL, key, name, content, options)
     raise ModelUnavailable("set GEMINI_API_KEY or OPENROUTER_API_KEY")
 
 
-def complete(content, **options) -> str:
-    url, key, model, options = endpoint(options)
+def complete_with_gemini(key: str, content, options: dict) -> str:
+    options = {name: value for name, value in options.items() if name != "provider"}
+    names = [
+        os.environ.get("GEMINI_MODEL") or GEMINI_MODEL,
+        os.environ.get("GEMINI_FALLBACK_MODEL") or GEMINI_FALLBACK_MODEL,
+    ]
+    failures = {}
+    for name in dict.fromkeys(names):
+        try:
+            return request(GEMINI_URL, key, name, content, options)
+        except (ModelUnavailable, RuntimeError) as exc:
+            log.warning("%s failed: %s", name, exc)
+            failures[name] = exc
+    message = " | ".join(f"{name}: {exc}" for name, exc in failures.items())
+    if any(isinstance(exc, ModelUnavailable) for exc in failures.values()):
+        raise ModelUnavailable(message)
+    raise RuntimeError(message)
+
+
+def request(url: str, key: str, model: str, content, options: dict) -> str:
     body = {"model": model, "messages": [{"role": "user", "content": content}], **options}
     try:
         response = httpx.post(

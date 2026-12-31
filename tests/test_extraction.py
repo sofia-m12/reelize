@@ -108,14 +108,16 @@ def test_rate_limit_waits_without_failing_or_rereading_the_screen(monkeypatch):
     save_id = transcribed("01.jpg")
     worker.process_next()
     save = db.get_save(save_id)
-    assert (save["status"], save["error"]) == ("transcribed", None)
+    assert save["status"] == "transcribed"
+    assert "429" in save["error"]
 
     assert worker.process_next() is False
     assert len(requests) == 2
 
     monkeypatch.setattr(worker, "paused_until", 0)
     worker.process_next()
-    assert db.get_save(save_id)["status"] == "extracted"
+    save = db.get_save(save_id)
+    assert (save["status"], save["error"]) == ("extracted", None)
     assert len(requests) == 3
 
 
@@ -156,3 +158,16 @@ def test_real_model_returns_the_expected_shape():
 def test_real_model_invents_no_items():
     texts = {"caption": "Three habits that make your UI feel faster"}
     assert model.extract(texts, db.collection_names()).items == []
+
+
+def test_a_save_waiting_for_the_model_shows_the_error(monkeypatch):
+    def unavailable(*args, **kwargs):
+        raise model.ModelUnavailable("both models are busy")
+
+    monkeypatch.setattr(model, "complete", unavailable)
+    monkeypatch.setattr(worker, "paused_until", 0)
+    save_id = transcribed("01.jpg")
+    worker.process_next()
+
+    save = db.get_save(save_id)
+    assert (save["status"], save["error"]) == ("transcribed", "both models are busy")

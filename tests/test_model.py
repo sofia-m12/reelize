@@ -50,3 +50,45 @@ def test_a_rejected_google_request_fails(monkeypatch):
     capture(monkeypatch, 400, [{"error": {"code": 400, "message": "bad image"}}])
     with pytest.raises(RuntimeError, match="bad image"):
         model.complete("hello")
+
+
+def answer_by_model(monkeypatch, answers):
+    asked = []
+
+    def post(url, **kwargs):
+        name = kwargs["json"]["model"]
+        asked.append(name)
+        status, text = answers[name]
+        body = (
+            {"choices": [{"message": {"content": text}}]}
+            if status == 200
+            else [{"error": {"code": status, "message": text}}]
+        )
+        return httpx.Response(status, json=body, request=httpx.Request("POST", url))
+
+    monkeypatch.setenv("GEMINI_API_KEY", "g-key")
+    monkeypatch.setenv("GEMINI_MODEL", "")
+    monkeypatch.setenv("GEMINI_FALLBACK_MODEL", "")
+    monkeypatch.setattr(httpx, "post", post)
+    return asked
+
+
+@pytest.mark.parametrize("status", [503, 429, 400])
+def test_flash_lite_answers_when_flash_fails(monkeypatch, status):
+    asked = answer_by_model(
+        monkeypatch,
+        {"gemini-3.8-flash": (status, "nope"), "gemini-3.5-flash-lite": (200, "hi")},
+    )
+    assert model.complete("hello") == "hi"
+    assert asked == ["gemini-3.8-flash", "gemini-3.5-flash-lite"]
+
+
+def test_when_both_models_fail_the_error_names_both(monkeypatch):
+    answer_by_model(
+        monkeypatch,
+        {"gemini-3.8-flash": (503, "busy"), "gemini-3.5-flash-lite": (400, "bad image")},
+    )
+    with pytest.raises(model.ModelUnavailable) as failure:
+        model.complete("hello")
+    for part in ["gemini-3.8-flash", "busy", "gemini-3.5-flash-lite", "bad image"]:
+        assert part in str(failure.value)
