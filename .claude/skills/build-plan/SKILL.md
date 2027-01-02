@@ -18,7 +18,7 @@ Stop if the plan's status is not approved, it has no link to verify with, or the
 2. **Verify.** Use `verify-save` with the plan's link. If a prompt changed and the plan allows live tests, run those too. Fix what fails and repeat this step.
 3. **Review.** Follow "Review" in `AGENTS.md`, then use `ostack` for review only. Use the plan's goal and risk. Fix confirmed bugs.
 4. **Verify again** if review changed any code outside the tests.
-5. **Hand over.** Use `explain-diff`, then stop.
+5. **Hand over.** Remove the feature from `plans/next.md`, and add any follow-up work found along the way. Commit that, use `explain-diff`, then stop.
 
 ## Stop and ask when
 
@@ -38,4 +38,10 @@ Say which step stopped, what you tried and the one decision you need. Keep finis
 - review findings: fixed, dropped and still open, and which models reviewed
 - anything that was not checked
 
-End by asking for approval to push. Never push before the user answers.
+End by asking for approval to push and open a pull request. Never push before the user answers.
+
+## After the push is approved
+
+1. Push and open the pull request.
+2. A hook then asks for `document-challenges`. Run it. If the hook stays silent after the pull request opens, run it anyway.
+3. Draft today's entry for the daily log, as `CLAUDE.local.md` describes, and show it to the user.

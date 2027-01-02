@@ -1,6 +1,6 @@
 ---
 name: document-challenges
-description: Write up a pull request's biggest technical challenges as interview notes in the reels Google Doc. Use after a pull request is merged, or when asked to document technical challenges.
+description: Write up a pull request's biggest technical challenges as interview notes in the reels Google Doc. Use every time a pull request is opened or pushed to, or when asked to document technical challenges.
 ---
 
 # Document technical challenges
@@ -9,7 +9,11 @@ Turn one pull request into interview notes: the 3 to 4 biggest challenges, added
 
 ## 1. Gather the evidence
 
-Use the pull request the user names, otherwise the latest merged one. If the tab already names its merge commit, say so and stop.
+Use the pull request the user or the push hook names, otherwise the open one for this branch, otherwise the latest merged one. Look for its section in the tab, by number:
+
+- **No section:** write one.
+- **It names the newest commit:** say so and stop.
+- **It names an older commit:** read what was pushed since then and update that section. Never add a second one.
 
 Read its commits and diff, its description and review comments, and what happened while building it (this conversation, the daily stand-up tab).
 
@@ -21,7 +25,7 @@ A challenge is a problem that needed diagnosis: the first idea was wrong, the fa
 
 ## 3. Write
 
-Start the section with the pull request number, branch and merge commit, then a one-sentence project context to open an interview answer with.
+Start the section with the pull request number, branch and newest commit, then a one-sentence project context to open an interview answer with.
 
 For each challenge:
 
@@ -31,10 +35,10 @@ For each challenge:
 
 End with **In an interview**: what not to overclaim (problems only simulated, never observed), each fix's remaining limit, and that AI helped with diagnosis and code, so the user should be able to defend each decision.
 
-Every claim traces to a commit, a test, command output or the conversation. Where the diagnosis is not recorded, ask the user.
+Every claim traces to a commit, a test, command output or the conversation. Where the diagnosis is not recorded, write the rest first, then ask the user.
 
 ## 4. Add it to the doc
 
-Append to the end of the tab under a heading `PR #<number>: <title>`, leaving earlier sections as they are. Create the tab if it is missing. Match the existing sections: heading styles, bulleted labels in bold, monospaced code.
+Append a new section to the end of the tab under a heading `PR #<number>: <title>`. When updating, change only what the new commits affect and the newest commit. Keep the user's own edits, and leave other sections as they are. If nothing new qualifies, change only the commit. Create the tab if it is missing. Match the existing sections: heading styles, bulleted labels in bold, monospaced code.
 
 Done when a fresh read of the tab shows the new section with its formatting. Then show the user the challenge titles, their commits and the tab link.

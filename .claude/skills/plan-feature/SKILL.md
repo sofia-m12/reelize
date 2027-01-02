@@ -9,7 +9,7 @@ Write no code in this skill. The result is one approved plan file.
 
 ## 1. Research
 
-Read the code the feature touches and write down how it works today, with file names. Suggest nothing yet.
+Find the feature in `plans/next.md`. Read the code it touches and write down how it works today, with file names. Suggest nothing yet.
 
 ## 2. Propose
 
@@ -35,4 +35,4 @@ For each task give:
 
 ## 4. Hand over
 
-Show the plan and stop for approval. Once the user approves, set the status to approved, create a branch named after the feature and commit the plan there. Then tell them to start a fresh session with `/build-plan plans/<feature>.md`.
+Show the plan and stop for approval. Once the user approves, set the status to approved, create a branch named after the feature, move its line in `plans/next.md` to **Now** with a link to the plan, and commit both there. Then tell them to start a fresh session with `/build-plan plans/<feature>.md`.

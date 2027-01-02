@@ -23,6 +23,7 @@ the saves through an MCP server.
 - `worker/model.py`: prompts and model calls; Gemini first, OpenRouter if there is no Gemini key
 - `db.py`: schema and all SQL
 - `storage.py`: paths and file reads and writes
+- `plans/`: `next.md` lists planned work in order; each other file is one feature's plan
 - `mcp/`, `web/`: empty until the MCP server and library are built
 
 Save statuses: `queued` → `downloading` → `downloaded` → `transcribed` → `extracted` → `ready`,
