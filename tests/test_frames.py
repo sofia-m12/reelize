@@ -1,7 +1,5 @@
 import subprocess
 
-import pytest
-
 from worker import frames
 
 

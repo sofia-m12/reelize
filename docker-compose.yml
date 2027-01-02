@@ -1,24 +1,24 @@
 services:
   api:
     build: .
-    image: reelize
+    image: ${IMAGE_NAME:-reelize}
     command: ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
     ports:
-      - "127.0.0.1:8000:8000"
-    env_file: .env
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    env_file: ${ENV_FILE:-.env}
     volumes:
       - .:/app
       - ./data:/data
     restart: unless-stopped
 
   worker:
-    image: reelize
+    image: ${IMAGE_NAME:-reelize}
     pull_policy: never
     command: ["python", "-m", "worker.main"]
     init: true
-    env_file: .env
+    env_file: ${ENV_FILE:-.env}
     volumes:
       - .:/app
       - ./data:/data
-      - ./cookies.txt:/cookies.txt:ro
+      - ${COOKIES_FILE:-./cookies.txt}:/cookies.txt:ro
     restart: unless-stopped

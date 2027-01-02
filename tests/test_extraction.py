@@ -80,8 +80,16 @@ def test_video_frames_are_sent_and_a_thumbnail_is_kept(monkeypatch, data_dir):
     requests = fake_model(monkeypatch, *good())
     save_id = transcribed()
     subprocess.run(
-        ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=c=red:s=64x64:d=2",
-         str(storage.media_dir() / str(save_id) / "01.mp4")],
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=c=red:s=64x64:d=2",
+            str(storage.media_dir() / str(save_id) / "01.mp4"),
+        ],
         check=True,
     )
     worker.process_next()
@@ -105,9 +113,7 @@ def test_output_that_does_not_match_fails_the_save(monkeypatch):
 
 
 def test_rate_limit_waits_without_failing_or_rereading_the_screen(monkeypatch):
-    requests = fake_model(
-        monkeypatch, reply("text"), reply("", 429), reply(json.dumps(EXTRACTION))
-    )
+    requests = fake_model(monkeypatch, reply("text"), reply("", 429), reply(json.dumps(EXTRACTION)))
     save_id = transcribed("01.jpg")
     worker.process_next()
     save = db.get_save(save_id)

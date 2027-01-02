@@ -63,10 +63,12 @@ def download(save_id: int, url: str, source: str) -> str | None:
             raise RuntimeError("Instagram returned a video with no downloadable formats")
         with storage.temp_file(probe.stdout) as info_file:
             command += [
-                "--load-info-json", str(info_file),
+                "--load-info-json",
+                str(info_file),
                 "--no-clean-info-json",
                 "--force-overwrites",
-                "--merge-output-format", "mp4",
+                "--merge-output-format",
+                "mp4",
             ]
             if slides is None:
                 download_video(save_id, command)

@@ -7,13 +7,25 @@ MAX_HEIGHT = 1280
 
 
 def extract(video: Path, folder: Path) -> list[Path]:
-    filters = (
-        f"fps=1/{SECONDS_PER_FRAME},mpdecimate,scale=-2:'min({MAX_HEIGHT},ih)'"
-    )
+    filters = f"fps=1/{SECONDS_PER_FRAME},mpdecimate,scale=-2:'min({MAX_HEIGHT},ih)'"
     result = subprocess.run(
-        ["ffmpeg", "-v", "error", "-i", str(video), "-vf", filters,
-         "-fps_mode", "vfr", "-q:v", "3", str(folder / f"{video.stem}-%04d.jpg")],
-        capture_output=True, text=True, timeout=120,
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-i",
+            str(video),
+            "-vf",
+            filters,
+            "-fps_mode",
+            "vfr",
+            "-q:v",
+            "3",
+            str(folder / f"{video.stem}-%04d.jpg"),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=120,
     )
     if result.returncode != 0:
         raise RuntimeError(f"ffmpeg failed: {result.stderr[-500:]}")

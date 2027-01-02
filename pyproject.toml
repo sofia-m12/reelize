@@ -15,6 +15,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
+    "ruff>=0.16.9",
 ]
 
 [tool.pytest.ini_options]
@@ -22,3 +23,9 @@ pythonpath = ["."]
 testpaths = ["tests"]
 addopts = "-m 'not live'"
 markers = ["live: calls the real service or model; needs network and keys"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]

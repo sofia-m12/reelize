@@ -41,8 +41,11 @@ def fake_github(monkeypatch, status=200, body=None):
     ],
 )
 def test_a_repo_gets_its_details(monkeypatch, item):
-    body = {"stargazers_count": 5, "pushed_at": "2026-12-01T00:00:00Z",
-            "license": {"spdx_id": "MIT"}}
+    body = {
+        "stargazers_count": 5,
+        "pushed_at": "2026-12-01T00:00:00Z",
+        "license": {"spdx_id": "MIT"},
+    }
     asked = fake_github(monkeypatch, body=body)
     save_id = extracted(item)
     worker.process_next()

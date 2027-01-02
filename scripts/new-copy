@@ -1,0 +1,27 @@
+#!/bin/sh
+set -eu
+
+if [ $# -ne 2 ]; then
+  echo "usage: scripts/new-copy NAME PORT" >&2
+  exit 2
+fi
+
+name=$1
+port=$2
+main=$(cd "$(git rev-parse --git-common-dir)/.." && pwd)
+copy="$(dirname "$main")/$(basename "$main")-$name"
+
+if git -C "$main" show-ref --verify --quiet "refs/heads/$name"; then
+  git -C "$main" worktree add "$copy" "$name"
+else
+  git -C "$main" worktree add -b "$name" "$copy" main
+fi
+
+cat > "$copy/.env" <<EOF
+API_PORT=$port
+IMAGE_NAME=$(basename "$copy")
+ENV_FILE=$main/.env
+COOKIES_FILE=$main/cookies.txt
+EOF
+
+echo "ready: $copy on port $port"
