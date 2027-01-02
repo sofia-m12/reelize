@@ -84,3 +84,6 @@ Before starting `/ostack` or any other reviewer:
 - Read, print or commit `.env`, `cookies.txt` or `data/`.
 - Change tables or statuses in `db.py` without approval. `CREATE TABLE IF NOT EXISTS` does not
   update an existing database, so the plan must say how current saves are kept.
+- Run a free model in any folder that has `.env` or `cookies.txt`, including copies made with
+  `scripts/new-copy`. This covers ostack's `/cover`, `/scout` and `/sweep`, and the free builder.
+  Use a clean copy, made as in Review. Blocking `.env` by name does not stop a search finding it.
