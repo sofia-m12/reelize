@@ -1,5 +1,8 @@
-# Reelize
+@AGENTS.md
 
-Share coding reels from your phone. A worker downloads each one, transcribes it, pulls frames,
-and extracts repos, prompts and code. A visual library and any MCP-capable coding agent
-(Claude Code, Codex, Cursor, Gemini CLI) can then search the saves.
+## Claude Code
+
+- Use `/plan-feature` before work that touches several files. Small fixes don't need it.
+- Use `/build-plan` to build an approved plan. It runs verify and review, then stops.
+- Use `/verify-save` after changing `api/`, `worker/`, `db.py` or `storage.py`.
+- Before asking to push, run `/explain-diff` on the branch.
